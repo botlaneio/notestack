@@ -8,7 +8,9 @@
 - [ ] Add a **Help & Contact** page with FAQs on accounts, packs, orders and access, plus a monitored support contact.
 - [ ] Publish **Privacy, Terms and Refund Policy** pages. Link them from the footer and checkout, and confirm that they reflect how NoteStack handles student accounts and digital purchases.
 - [x] Connect Razorpay to checkout (28 Nov 2026): server-side orders and prices, signature check, `payment.captured` webhook backup, one unlock per payment, receipts by email. See README > Payments.
-- [ ] Set the Razorpay secrets and webhook in test mode, run a test purchase, then switch to live keys and add the live-mode webhook.
+- [x] Set the Razorpay secrets and webhook in test mode and run a test purchase (28 Nov 2026, works).
+- [ ] Switch Razorpay to live keys and add the live-mode webhook, then update the three Cloudflare secrets.
+- [ ] Add the D1 database ID to `bindings.d1({name: 'notestack-accounts', id: '…'})` in `cloudflare/cloudflare.config.ts` so deploys never need `--force`.
 - [ ] Finalize pack contents, pricing and delivery details. Have a teacher review the materials and samples against the Karnataka SSLC syllabus.
 - [ ] Confirm paid lessons are protected in the production build. The README notes that lesson text is currently included in publicly served JavaScript.
 - [ ] Verify the production domain and transactional email. Test sign-up, email verification and password reset.

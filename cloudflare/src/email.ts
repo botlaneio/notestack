@@ -61,6 +61,19 @@ export function unlockedEmail(name: string, subjects: string[], link: string) {
   return {subject, text, html};
 }
 
+/** Receipt sent once per paid Razorpay order. amount is in paise. */
+export function purchaseEmail(name: string, subjects: string[], amount: number, paymentId: string, link: string) {
+  const first = name.split(' ')[0] || 'there';
+  const list = subjects.length > 1 ? `${subjects.slice(0, -1).join(', ')} and ${subjects[subjects.length - 1]}` : subjects[0];
+  const paid = `₹${(amount / 100).toLocaleString('en-IN')}`;
+  const subject = `Payment received: ${list} unlocked on NoteStack`;
+  const lines = [`Thank you for your payment of ${paid}. ${list} ${subjects.length > 1 ? 'are' : 'is'} now unlocked in your NoteStack account.`];
+  const notes = [`Payment ID: ${paymentId}. Keep this email as your receipt.`, 'Your account can be signed in on up to 2 devices at a time.'];
+  const text = `Hi ${first},\n\n${lines[0]}\n\nOpen your study library:\n${link}\n\n${notes.join('\n')}\n\nNoteStack`;
+  const html = layout(first, lines, {label: 'Open my study library', link}, notes);
+  return {subject, text, html};
+}
+
 export async function sendEmail(env: EmailEnv, message: {to: string; subject: string; text: string; html: string}, fetcher: FetchLike = fetch): Promise<boolean> {
   if (!emailConfigured(env)) return false;
   const res = await fetcher('https://api.resend.com/emails', {

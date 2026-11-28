@@ -1,0 +1,30 @@
+.page{max-width:640px;padding-block:56px 80px;display:grid;gap:26px}
+.title{font-size:clamp(30px,6vw,42px);margin-top:10px}
+.card{margin-top:22px;background:#fff;border:1px solid var(--line,#e7e9ec);border-radius:12px;padding:22px;box-shadow:0 10px 30px #182c420d;display:grid;gap:14px}
+.card p{line-height:1.7;color:#4d6273}
+.list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.list label{display:flex;align-items:center;gap:12px;padding:14px 16px;border:1px solid #dfe5ea;border-radius:8px;cursor:pointer;min-height:48px}
+.list label:has(input:checked){border-color:#1f2a44;background:#f5f7fa}
+.list input{width:18px;height:18px;accent-color:#1f2a44}
+.list span{flex:1;font-weight:600}
+.owned{opacity:.6;cursor:default!important}
+.row{display:flex;justify-content:space-between;font-size:14px;color:#4d6273}
+.total{font-size:18px;font-weight:700;color:var(--ink,#182c42);border-top:1px solid #e7e9ec;padding-top:12px}
+.pay{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:52px;border-radius:8px;background:#1f2a44;color:#fff;font-size:16px;font-weight:700}
+.pay:disabled{opacity:.75}
+.small{font-size:13px;color:#5f7282;line-height:1.6;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.small code{font-size:12px;background:#f1f4f7;padding:2px 6px;border-radius:4px}
+.notice{display:flex;gap:10px;align-items:flex-start;margin-top:18px;padding:12px 14px;border-radius:8px;background:#f1f4f7;color:#263e53;font-size:14px;line-height:1.6}
+.error{background:#fdecea;color:#8c2a20}
+.result{display:grid;gap:14px;justify-items:start}
+.result h1{font-size:clamp(28px,6vw,40px)}
+.result p{line-height:1.7;color:#4d6273}
+.ok{color:#285a4a}
+.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.primary,.secondary{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border-radius:8px;font-size:14px;font-weight:600;min-height:44px}
+.primary{background:#1f2a44;color:#fff}
+.secondary{border:1px solid #d5dee6;color:#263e53}
+.spin{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+@media (max-width:600px){.page{padding-block:32px 56px}.card{padding:16px}}

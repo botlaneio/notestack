@@ -1,9 +1,10 @@
 // HTTP layer for /api/auth/*. Kept separate from the Worker entry so tests can call it directly.
 import {AuthService, BUNDLES, RESET_LINK_MINUTES, SESSION_COOKIE, SUBJECTS, VERIFY_LINK_HOURS, parseAdminEmails, type D1Database, type PublicUser, type SessionCreated} from './auth.ts';
-import {emailConfigured, resetEmail, sendEmail, unlockedEmail, verifyEmail, type EmailEnv, type FetchLike} from './email.ts';
+import {emailConfigured, purchaseEmail, resetEmail, sendEmail, unlockedEmail, verifyEmail, type EmailEnv, type FetchLike} from './email.ts';
+import {PaymentService, paymentsConfigured, webhookSignatureValid, type PaymentsEnv, type Unlocked} from './payments.ts';
 import {stacksyVoice, type StacksyEnv, type StacksyTier} from './stacksy.ts';
 
-export interface ApiEnv extends EmailEnv, StacksyEnv {DB: D1Database; ADMIN_EMAILS?: string}
+export interface ApiEnv extends EmailEnv, StacksyEnv, PaymentsEnv {DB: D1Database; ADMIN_EMAILS?: string}
 
 export const SUBJECT_NAMES: Record<string, string> = {mathematics: 'Mathematics', science: 'Science', 'social-science': 'Social Science'};
 
@@ -72,6 +73,10 @@ const MESSAGES = {
   verify_limit: 'You have asked for several links already. Wait an hour, then try again.',
   wrong_password: 'That is not your current password.',
   admin_only: 'This is only available to NoteStack admins.',
+  payments_unavailable: 'Online payment is not open yet. Please try again later.',
+  already_owned: 'You already own these subjects. Open your study library to start.',
+  payment_unverified: 'We could not confirm this payment. If money left your account, it will unlock within a few minutes or be refunded by Razorpay. Contact NoteStack support with your payment ID if it does not.',
+  order_failed: 'We could not start the payment. Please try again in a minute.',
 } as const;
 
 export interface ApiOptions {now?: () => number; fetcher?: FetchLike; waitUntil?: (promise: Promise<unknown>) => void}
@@ -96,6 +101,33 @@ export async function handleApi(request: Request, env: ApiEnv, options: ApiOptio
     return true;
   };
   const ua = request.headers.get('user-agent');
+  const payments = new PaymentService(env.DB, auth, now);
+  /** Emails the receipt the first time an order is unlocked (checkout or webhook, whichever is first). */
+  const sendReceipt = async (unlocked: Unlocked) => {
+    if (!unlocked.firstTime || !emailConfigured(env)) return;
+    const buyer = await auth.findUser(unlocked.userId);
+    if (!buyer) return;
+    const names = unlocked.products.flatMap(id => BUNDLES[id] ?? [id]).map(id => SUBJECT_NAMES[id] ?? id);
+    await background(sendEmail(env, {to: buyer.email, ...purchaseEmail(buyer.name, names, unlocked.amount, unlocked.paymentId, `${url.origin}/account/`)}, fetcher));
+  };
+
+  // Razorpay webhook: server to server, so it skips the same-origin check and is trusted only
+  // after its HMAC signature (RAZORPAY_WEBHOOK_SECRET) matches the raw body.
+  if (path === '/api/payments/razorpay-webhook' && method === 'POST') {
+    if (!env.RAZORPAY_WEBHOOK_SECRET) return json({code: 'payments_unavailable'}, 503);
+    const raw = await request.text();
+    const signature = request.headers.get('x-razorpay-signature') ?? '';
+    if (!signature || !(await webhookSignatureValid(env.RAZORPAY_WEBHOOK_SECRET, raw, signature))) {
+      console.warn('razorpay_webhook_bad_signature');
+      return json({code: 'invalid_signature'}, 400);
+    }
+    let payload: Record<string, unknown>;
+    try {payload = JSON.parse(raw);} catch {return json({code: 'invalid_input'}, 400);}
+    const eventId = request.headers.get('x-razorpay-event-id') ?? `${String(payload.event)}:${String(payload.created_at)}:${raw.length}`;
+    const result = await payments.handleWebhook(eventId, payload);
+    if (result.unlocked) await sendReceipt(result.unlocked);
+    return json({ok: true, outcome: result.outcome});
+  }
 
   if (method !== 'GET' && !sameOrigin(request)) return json({code: 'forbidden', message: MESSAGES.forbidden}, 403);
 
@@ -195,6 +227,37 @@ export async function handleApi(request: Request, env: ApiEnv, options: ApiOptio
   if (path === '/api/flashcards' && method === 'POST') {
     const result = await auth.saveFlashcards(user.id, await body(request));
     return result.ok ? json({ok: true, updatedAt: result.updatedAt}) : json({code: 'invalid_input'}, 400);
+  }
+
+  // ---------- payments (Razorpay) ----------
+  if (path.startsWith('/api/payments/')) {
+    if (!paymentsConfigured(env)) return json({code: 'payments_unavailable', message: MESSAGES.payments_unavailable}, 503);
+    if (path === '/api/payments/order' && method === 'POST') {
+      let result;
+      try {
+        result = await payments.createOrder(user, (await body(request)).items, env, fetcher);
+      } catch (error) {
+        console.error('razorpay_order_error', error);
+        return json({code: 'order_failed', message: MESSAGES.order_failed}, 502);
+      }
+      if (!result.ok) return json({code: result.code, message: result.code === 'already_owned' ? MESSAGES.already_owned : undefined}, result.code === 'already_owned' ? 409 : 400);
+      const {order} = result;
+      return json({orderId: order.id, amount: order.amount, currency: order.currency, products: JSON.parse(order.products), keyId: env.RAZORPAY_KEY_ID, name: user.name, email: user.email});
+    }
+    if (path === '/api/payments/verify' && method === 'POST') {
+      const result = await payments.confirmCheckout(user.id, await body(request), env.RAZORPAY_KEY_SECRET as string);
+      if (!result.ok) return json({code: result.code, message: MESSAGES.payment_unverified}, result.code === 'not_found' ? 404 : 400);
+      await sendReceipt(result.unlocked);
+      return json({ok: true, products: result.unlocked.products, paymentId: result.unlocked.paymentId, entitlements: await auth.entitlements(user.id)});
+    }
+    if (path === '/api/payments/failed' && method === 'POST') {
+      const input = await body(request);
+      await payments.recordFailure(user.id, input.orderId, input.reason);
+      return json({ok: true});
+    }
+    if (path === '/api/payments/history' && method === 'GET') {
+      return json({purchases: await payments.purchases(user.id)});
+    }
   }
 
   // ---------- admin (house account) ----------

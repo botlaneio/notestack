@@ -38,11 +38,12 @@ export function UnlockView() {
       <h1>Unlock {name}.</h1>
       <p className="auth-intro">This chapter is part of the {name} pack. Get every {name} chapter for {money(pack?.price ?? 399)}, or all three subjects for {money(BUNDLE_PRICE)}.</p>
       {session.status === 'signed-in'
-        ? <p className="unlock-note">You’re signed in as <strong>{session.user.email}</strong>, which doesn’t have {name} yet. Already paid? Ask NoteStack to unlock it for this email.</p>
+        ? <p className="unlock-note">You’re signed in as <strong>{session.user.email}</strong>, which doesn’t have {name} yet.</p>
         : <p className="unlock-note">Already own {name}? Sign in to open it.</p>}
       <div className="unlock-actions">
         {session.status !== 'signed-in' && <Link className="unlock-primary" href={`/sign-in/?next=${encodeURIComponent(next)}`}>Sign in <ArrowRight size={16}/></Link>}
-        <Link className={session.status === 'signed-in' ? 'unlock-primary' : 'unlock-secondary'} href="/#subjects">See subject packs <ArrowRight size={16}/></Link>
+        {session.status === 'signed-in' && pack && <Link className="unlock-primary" href={`/checkout/?items=${pack.id}`}>Buy {name} for {money(pack.price)} <ArrowRight size={16}/></Link>}
+        <Link className="unlock-secondary" href={session.status === 'signed-in' ? '/checkout/?items=core-collection' : '/#subjects'}>{session.status === 'signed-in' ? `All three for ${money(BUNDLE_PRICE)}` : 'See subject packs'} <ArrowRight size={16}/></Link>
       </div>
       {pack && freeChapter[pack.id] && <Link className="unlock-free" href={freeChapter[pack.id]}><BookOpen size={16}/>Try the first {name} chapter free</Link>}
     </>}

@@ -125,6 +125,34 @@ export const SCHEMA = [
     completed_at INTEGER,
     PRIMARY KEY (user_id, path)
   )`,
+  // Razorpay orders (cloudflare/src/payments.ts). One row per order; status goes created → paid.
+  // products is a JSON list of what the order unlocks; amount is in paise and fixed by the server.
+  `CREATE TABLE IF NOT EXISTS payment_orders (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    products TEXT NOT NULL,
+    amount INTEGER NOT NULL,
+    currency TEXT NOT NULL,
+    receipt TEXT NOT NULL,
+    status TEXT NOT NULL,
+    payment_id TEXT UNIQUE,
+    paid_via TEXT,
+    last_error TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    paid_at INTEGER
+  )`,
+  `CREATE INDEX IF NOT EXISTS payment_orders_user ON payment_orders(user_id, status, created_at)`,
+  // Every verified Razorpay webhook, kept for support and audits. event_id makes replays harmless.
+  `CREATE TABLE IF NOT EXISTS payment_events (
+    event_id TEXT PRIMARY KEY,
+    event TEXT NOT NULL,
+    order_id TEXT,
+    payment_id TEXT,
+    amount INTEGER,
+    outcome TEXT NOT NULL,
+    received_at INTEGER NOT NULL
+  )`,
   // Flashcard ratings, one row per chapter deck: card ids the student knows or is still learning.
   `CREATE TABLE IF NOT EXISTS flashcard_progress (
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

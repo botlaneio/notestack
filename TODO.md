@@ -7,11 +7,14 @@
 - [ ] Add a **Free Samples** page with previews for all three subjects and links to the free first chapters.
 - [ ] Add a **Help & Contact** page with FAQs on accounts, packs, orders and access, plus a monitored support contact.
 - [ ] Publish **Privacy, Terms and Refund Policy** pages. Link them from the footer and checkout, and confirm that they reflect how NoteStack handles student accounts and digital purchases.
-- [ ] Configure the payment processor for production and connect it to checkout. Confirm prices on the server and use verified payment notifications to record orders and grant the right account access once per payment.
+- [x] Connect Razorpay to checkout (28 Nov 2026): server-side orders and prices, signature check, `payment.captured` webhook backup, one unlock per payment, receipts by email. See README > Payments.
+- [ ] Set the Razorpay secrets and webhook in test mode, run a test purchase, then switch to live keys and add the live-mode webhook.
 - [ ] Finalize pack contents, pricing and delivery details. Have a teacher review the materials and samples against the Karnataka SSLC syllabus.
 - [ ] Confirm paid lessons are protected in the production build. The README notes that lesson text is currently included in publicly served JavaScript.
 - [ ] Verify the production domain and transactional email. Test sign-up, email verification and password reset.
 - [ ] Run an end-to-end purchase test for one subject and the Core Collection. Verify receipts and account access, and test failed payments, duplicate notifications and refunds.
+- [ ] Refunds: not automated. Refund in the Razorpay dashboard, then remove the pack on `/admin/`. Consider handling the `refund.processed` webhook later.
+- [ ] Show past purchases on `/account/` (the API `GET /api/payments/history` is ready).
 
 ## Past board papers
 
@@ -21,7 +24,7 @@
 
 ## Later: paid mock board exam (₹199)
 
-Blocked on payments (Razorpay/Cashfree). Pilot idea: one test run in Jan/Feb 2027 using last year's SSLC paper.
+Payments are live in code (Razorpay, 28 Nov 2026), so this is unblocked: add a `mock-exam` product to `PRICES_INR` in `cloudflare/src/payments.ts` and a booking flow. Pilot idea: one test run in Jan/Feb 2027 using last year's SSLC paper.
 
 - [ ] Let students buy a mock board exam for ₹199 and book an exam slot.
 - [ ] Unlock the question paper at the booked start time.

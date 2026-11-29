@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import {GiveawayClaims} from './giveaway-claims';
 import {useCallback, useEffect, useState, type FormEvent} from 'react';
 import {Info, LogOut, MailCheck, Search, X} from 'lucide-react';
 import {adminGrant, adminRevoke, adminSearch, adminSignOut, useSession, type AdminUser} from '@/lib/auth-client';
@@ -37,6 +38,7 @@ export function AdminView() {
   if (!isAdmin) return <div className="auth-service-message account-flash"><Info size={18}/><p>This page is only for the NoteStack house account.{session.user.email === 'admin@botlane.io' && !session.user.emailVerified ? ' Confirm the email address first, using the link sent to it (or “Send the link again” on your account page).' : ''}</p></div>;
 
   return <section className="admin">
+    <GiveawayClaims/>
     <form className="admin-search" role="search" onSubmit={(e: FormEvent) => {e.preventDefault(); void search(query);}}>
       <Search size={17}/><input aria-label="Search students by email or name" placeholder="Search by email or name" value={query} onChange={e => setQuery(e.target.value)}/>
       <button type="submit">Search</button>

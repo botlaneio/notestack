@@ -1,5 +1,5 @@
 // HTTP layer for /api/auth/*. Kept separate from the Worker entry so tests can call it directly.
-import {AuthService, BUNDLES, RESET_LINK_MINUTES, SESSION_COOKIE, SUBJECTS, VERIFY_LINK_HOURS, parseAdminEmails, type D1Database, type PublicUser, type SessionCreated} from './auth.ts';
+import {AuthService, ensureSchema, BUNDLES, RESET_LINK_MINUTES, SESSION_COOKIE, SUBJECTS, VERIFY_LINK_HOURS, parseAdminEmails, type D1Database, type PublicUser, type SessionCreated} from './auth.ts';
 import {emailConfigured, purchaseEmail, resetEmail, sendEmail, unlockedEmail, verifyEmail, type EmailEnv, type FetchLike} from './email.ts';
 import {PaymentService, paymentsConfigured, webhookSignatureValid, type PaymentsEnv, type Unlocked} from './payments.ts';
 import {stacksyVoice, type StacksyEnv, type StacksyTier} from './stacksy.ts';
@@ -130,6 +130,27 @@ export async function handleApi(request: Request, env: ApiEnv, options: ApiOptio
   }
 
   if (method !== 'GET' && !sameOrigin(request)) return json({code: 'forbidden', message: MESSAGES.forbidden}, 403);
+
+  if (path === '/api/giveaway' && (method === 'GET' || method === 'POST')) {
+    await ensureSchema(env.DB);
+    if (method === 'GET') {
+      const count = await env.DB.prepare('SELECT COUNT(*) AS total FROM giveaway_claims').first<{total: number}>();
+      return json({closed: (count?.total ?? 0) >= 50});
+    }
+    const input = await body(request);
+    const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
+    if (input.eligible !== true || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return json({message: 'Enter a parent or guardian email and confirm eligibility.'}, 400);
+    }
+    // The cap and insert run in one statement so concurrent claims cannot exceed 50.
+    const claimed = await env.DB.prepare(
+      'INSERT OR IGNORE INTO giveaway_claims (email, submitted_at) SELECT ?, ? WHERE (SELECT COUNT(*) FROM giveaway_claims) < 50 RETURNING id',
+    ).bind(email, (now ?? Date.now)()).first<{id: number}>();
+    if (claimed) return json({ok: true});
+    const count = await env.DB.prepare('SELECT COUNT(*) AS total FROM giveaway_claims').first<{total: number}>();
+    if ((count?.total ?? 0) >= 50) return json({closed: true, message: 'All 50 spots have been claimed.'}, 409);
+    return json({ok: true});
+  }
 
   if (path === '/api/auth/sign-up' && method === 'POST') {
     const result = await auth.signUp(await body(request), ua);
@@ -263,6 +284,23 @@ export async function handleApi(request: Request, env: ApiEnv, options: ApiOptio
   // ---------- admin (house account) ----------
   if (path.startsWith('/api/admin/')) {
     if (!session.admin) return json({code: 'admin_only', message: MESSAGES.admin_only}, 403);
+    if (path === '/api/admin/giveaway') {
+      await ensureSchema(env.DB);
+      if (method === 'GET') {
+        const claims = await env.DB.prepare(
+          'SELECT id, email, submitted_at AS submittedAt, fulfilled_at AS fulfilledAt FROM giveaway_claims ORDER BY id',
+        ).all();
+        return json({claims: claims.results ?? []});
+      }
+      if (method === 'POST') {
+        const {id} = await body(request);
+        if (typeof id !== 'number' || !Number.isSafeInteger(id) || id < 1) return json({message: 'Invalid claim.'}, 400);
+        const updated = await env.DB.prepare(
+          'UPDATE giveaway_claims SET fulfilled_at = COALESCE(fulfilled_at, ?) WHERE id = ? RETURNING id',
+        ).bind((now ?? Date.now)(), id).first();
+        return updated ? json({ok: true}) : json({message: 'Claim not found.'}, 404);
+      }
+    }
     if (path === '/api/admin/users' && method === 'GET') {
       return json({users: await auth.searchUsers(url.searchParams.get('q') ?? '')});
     }

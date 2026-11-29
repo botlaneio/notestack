@@ -64,6 +64,12 @@ const PBKDF2_ITERATIONS = 100_000; // Workers' WebCrypto maximum for PBKDF2.
 const DAY = 86_400_000;
 
 export const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS giveaway_claims (
+    id INTEGER PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE,
+    submitted_at INTEGER NOT NULL,
+    fulfilled_at INTEGER
+  )`,
   `CREATE TABLE IF NOT EXISTS users (
     id TEXT PRIMARY KEY,
     email TEXT NOT NULL UNIQUE,

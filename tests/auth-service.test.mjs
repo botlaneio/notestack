@@ -464,3 +464,23 @@ test('admin: the house account opens every lesson and has no device limit', asyn
   const {env: gate} = gateEnv(env.DB, {ADMIN_EMAILS: 'admin@botlane.io'});
   assert.equal((await serveLesson(new Request(ORIGIN + '/learn/social-science/india-soils/', {headers: {cookie: admin}}), gate)).status, 200);
 });
+
+test('giveaway validates claims, limits duplicate emails and closes at 50 submissions', async () => {
+  const env = {DB: memoryD1()};
+  const url = 'https://notestack.shop/api/giveaway';
+  const claim = (email, eligible = true) => handleApi(new Request(url, {
+    method: 'POST',
+    headers: {'content-type': 'application/json'},
+    body: JSON.stringify({email, eligible}),
+  }), env);
+  assert.equal((await claim('parent@example.com', false)).status, 400);
+  assert.equal((await claim('invalid')).status, 400);
+  assert.equal((await claim('Parent@Example.com')).status, 200);
+  assert.equal((await claim('parent@example.com')).status, 200);
+  const responses = await Promise.all(Array.from({length: 51}, (_, i) => claim(`parent-${i}@example.com`)));
+  assert.equal(responses.filter(response => response.status === 200).length, 49);
+  assert.equal(responses.filter(response => response.status === 409).length, 2);
+  assert.deepEqual(await (await handleApi(new Request(url), env)).json(), {closed: true});
+  const privateList = await handleApi(new Request('https://notestack.shop/api/admin/giveaway'), env);
+  assert.equal(privateList.status, 401);
+});

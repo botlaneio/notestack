@@ -17,6 +17,8 @@
   --v2-shadow-md: 0 1px 2px rgba(31, 37, 55, 0.06), 0 8px 24px rgba(31, 37, 55, 0.08);
   color: var(--ink);
 }
+/* Pale canvas runs edge to edge on every page, so content columns (1200px) never sit on white side strips. */
+html:root, html body { background: var(--v2-canvas); }
 html .brand-mark { background: #1f2a44; }
 html .section-kicker { font-size: 13px; font-weight: 600; letter-spacing: 0.6px; color: var(--accent); }
 html .text-action { font-size: 15px; font-weight: 600; color: var(--accent); min-height: 40px; }
@@ -70,7 +72,7 @@ html .auth-aside-card > svg { color: var(--v2-faint); }
 html .auth-aside-bottom > span { font-size: 13px; font-weight: 600; color: #c9d1e1; }
 
 /* ---------- Account page ---------- */
-html .account-page { background: var(--v2-canvas); min-height: 100dvh; }
+html .account-page { min-height: 100dvh; }
 html .account-header { border-bottom: 1px solid var(--line); padding-block: 16px; }
 html .account-page h1 { font-size: 40px; letter-spacing: -0.8px; font-weight: 700; margin-top: 8px; }
 html .account-intro { font-size: 16px; line-height: 1.6; color: var(--muted); margin-top: 12px; }
@@ -131,7 +133,6 @@ html .unlock-secondary:hover { border-color: var(--v2-faint); }
 html .unlock-free { font-size: 15px; color: var(--accent); }
 html .verify-ok svg { color: var(--v2-success); }
 html .launch-page { max-width: 720px; margin: 64px auto; padding: 48px; background: #fff; border-radius: 24px; box-shadow: var(--v2-shadow-md); min-height: 0; }
-html body:has(.launch-page) { background: var(--v2-canvas); }
 html .launch-page h1 { font-size: 40px; letter-spacing: -0.8px; line-height: 1.15; font-weight: 700; margin-top: 12px; }
 html .launch-page p { font-size: 16px; line-height: 1.6; color: var(--muted); margin-block: 16px; }
 html .checkout-link { min-height: 48px; font-size: 16px; font-weight: 600; background: var(--accent); }

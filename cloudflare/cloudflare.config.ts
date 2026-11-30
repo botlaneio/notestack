@@ -24,7 +24,7 @@ export default defineConfig({
       RAZORPAY_KEY_SECRET: bindings.secret(),
       RAZORPAY_WEBHOOK_SECRET: bindings.secret(),
       STACKSY_AGENT_ID: bindings.text('agent_3801m7weme5yft6am7xtzz76erwx'),
-      EMAIL_FROM: bindings.text('NoteStack <no-reply@notestack.shop>'), ADMIN_EMAILS: bindings.text('admin@botlane.io'),
+      EMAIL_FROM: bindings.text('NoteStack <no-reply@notestack.shop>'), ADMIN_EMAILS: bindings.text('admin@botlane.io,zanoormirza@gmail.com'),
     },
     observability: { enabled: true, traces: { enabled: true } },
   },
